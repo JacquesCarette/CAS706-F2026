@@ -180,7 +180,7 @@ For example, here is the evidence that the Church numeral two is in
 normal form:
 ```agda
 _ : Normal (twoᶜ {∅})
-_ = {!!}
+_ = ƛ (ƛ (′ (#′ 1) · (′ (#′ 1) · (′ (#′ 0)))))
 ```
 
 
@@ -224,17 +224,17 @@ _ : 2+2ᶜ —↠ fourᶜ
 _ =
   begin
     plusᶜ · twoᶜ · twoᶜ
-  —→⟨ {!!} ⟩
+  —→⟨ ξ₁ β ⟩
     (ƛ ƛ ƛ twoᶜ · # 1 · (# 2 · # 1 · # 0)) · twoᶜ
-  —→⟨ {!!} ⟩
+  —→⟨ β ⟩
     ƛ ƛ twoᶜ · # 1 · (twoᶜ · # 1 · # 0)
-  —→⟨ {!!} ⟩
+  —→⟨ ζ (ζ (ξ₁ β)) ⟩
     ƛ ƛ ((ƛ # 2 · (# 2 · # 0)) · (twoᶜ · # 1 · # 0))
-  —→⟨ {!!} ⟩
+  —→⟨ ζ (ζ β) ⟩
     ƛ ƛ # 1 · (# 1 · (twoᶜ · # 1 · # 0))
-  —→⟨ {!!} ⟩
+  —→⟨ ζ (ζ (ξ₂ (ξ₂ (ξ₁ β)))) ⟩
     ƛ ƛ # 1 · (# 1 · ((ƛ # 2 · (# 2 · # 0)) · # 0))
-  —→⟨ {!!} ⟩
+  —→⟨ ζ (ζ (ξ₂ (ξ₂ β))) ⟩
    ƛ (ƛ # 1 · (# 1 · (# 1 · (# 1 · # 0))))
   ∎
 ```
@@ -257,7 +257,16 @@ data Progress {Γ A} (M : Γ ⊢ A) : Set where
 If a term is well scoped then it satisfies progress:
 ```agda
 progress : ∀ {Γ A} → (M : Γ ⊢ A) → Progress M
-progress trm = {!!}
+progress (` x) = done (′ (` x))
+progress (ƛ trm) with progress trm
+... | step trm→ = step (ζ trm→)
+... | done NM   = done (ƛ NM )
+progress (trm₀ · trm₁) with progress trm₀
+... | step trm₀→     = step (ξ₁ trm₀→)
+... | done (ƛ Ntrm₀) = step β
+... | done (′ Ntrm₀) with progress trm₁
+...                  | step trm₁→ = step (ξ₂ trm₁→)
+...                  | done Ntrm₁ = done (′ Ntrm₀ · Ntrm₁)
 ```
 
 ## Evaluation
@@ -289,7 +298,7 @@ generalises to an arbitrary context `Γ`.
 
 We reiterate our previous example. Two plus two is four, with Church numerals:
 ```agda
-_ : eval (gas 100) 2+2ᶜ ≡ {!!}
+_ : eval (gas 100) 2+2ᶜ ≡ steps _ (done _)
 _ = refl
 ```
 
@@ -399,7 +408,9 @@ L —↠⟨ L—↠M ⟩ M—↠N = —↠-trans L—↠M M—↠N
 
 ```agda
 appL-cong : ∀ {Γ} {L L' M : Γ ⊢ ★} → L —↠ L' → L · M —↠ L' · M
-appL-cong stps = {!!}
+appL-cong (L' ∎) = _ ∎
+appL-cong {M = M} (L —→⟨ L→L″ ⟩ L″↠L') =
+  L · M —→⟨ ξ₁ L→L″ ⟩ appL-cong L″↠L' 
 
 
 
