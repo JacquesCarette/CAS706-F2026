@@ -1,4 +1,5 @@
 ```agda
+{-# OPTIONS --no-keep-pattern-variables #-}
 module CAS706.part2.Confluence where
 ```
 
@@ -24,6 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Function.Base using (_∘_)
 open import Data.Product.Base using (_×_; Σ; Σ-syntax; ∃; ∃-syntax; proj₁; proj₂)
   renaming (_,_ to ⟨_,_⟩)
+
 open import CAS706.part2.Substitution as Substitution using (Rename; Subst)
 open import CAS706.part2.Untyped
   using (_—→_; β; ξ₁; ξ₂; ζ; _—↠_; begin_; _—→⟨_⟩_; _—↠⟨_⟩_; _∎;
@@ -72,7 +74,9 @@ Parallel reduction is reflexive.
 
 ```agda
 par-refl : ∀{Γ A}{M : Γ ⊢ A} → M ⇛ M
-par-refl = {!!}
+par-refl {M = ` _} = pvar
+par-refl {M = ƛ _} = pabs par-refl
+par-refl {M = _ · _} = papp par-refl par-refl
 
 infix  2 _⇛*_
 infixr 2 _⇛⟨_⟩_
@@ -95,16 +99,27 @@ data _⇛*_ : ∀ {Γ A} → (Γ ⊢ A) → (Γ ⊢ A) → Set where
 
 ```agda
 beta-par : ∀{Γ A}{M N : Γ ⊢ A} → M —→ N → M ⇛ N
-beta-par red = {!!}
+beta-par (ξ₁ red) = papp (beta-par red) par-refl
+beta-par (ξ₂ red) = papp par-refl (beta-par red)
+beta-par β = pbeta par-refl par-refl
+beta-par (ζ red) = pabs (beta-par red)
 
 betas-pars : ∀{Γ A} {M N : Γ ⊢ A} → M —↠ N → M ⇛* N
-betas-pars reds = {!!}
+betas-pars (M ∎) = M ∎
+betas-pars (L —→⟨ step ⟩ reds) = L ⇛⟨ beta-par step ⟩ betas-pars reds
 ```
 
-(important to remember abs-cong, appL-cong and apR-cong here)
+(important to remember abs-cong, appL-cong and appR-cong here)
 ```agda
 par-betas : ∀{Γ A}{M N : Γ ⊢ A} → M ⇛ N → M —↠ N
-par-betas preds = {!!}
+par-betas pvar = (` _) ∎
+par-betas {M = ƛ M′} (pabs preds) = abs-cong (par-betas preds) 
+par-betas (papp preds₀ preds₁) = —↠-trans (appL-cong (par-betas preds₀)) (appR-cong (par-betas preds₁))
+par-betas (pbeta preds₀ preds₁) = begin
+  _ —↠⟨ appL-cong (abs-cong (par-betas preds₀)) ⟩
+  _ —↠⟨ appR-cong (par-betas preds₁) ⟩
+  _ —→⟨ β ⟩    
+  _ ∎
 
 pars-betas : ∀{Γ A} {M N : Γ ⊢ A} → M ⇛* N → M —↠ N
 pars-betas (M₁ ∎) = M₁ ∎
@@ -139,14 +154,16 @@ par-rename : ∀{Γ Δ A} {ρ : Rename Γ Δ} {M M′ : Γ ⊢ A}
 par-rename pvar = pvar
 par-rename (pabs p) = pabs (par-rename p)
 par-rename (papp p₁ p₂) = papp (par-rename p₁) (par-rename p₂)
-par-rename {Γ}{Δ}{A}{ρ} (pbeta{Γ}{N}{N′}{M}{M′} p₁ p₂) =
-  {!pbeta (par-rename {ρ = ext ρ} p₁) (par-rename {ρ = ρ} p₂)!}
+par-rename {Γ}{Δ}{A}{ρ} (pbeta{Γ}{N}{N′}{M}{M′} p₁ p₂)
+  with G ← pbeta (par-rename{ρ = ext ρ} p₁) (par-rename{ρ = ρ} p₂)
+  rewrite rename-subst-commute {N = N′}{M′}{ρ} = G
 
 par-subst-exts : ∀{Γ Δ} {σ τ : Subst Γ Δ}
   → par-subst σ τ
     ------------------------------------------
   → ∀{B} → par-subst (exts σ {B = B}) (exts τ)
-par-subst-exts s = {!!}
+par-subst-exts s Z = pvar
+par-subst-exts s (S loc) = par-rename (s loc)
 
 
 subst-commute : ∀{Γ Δ}{N : Γ , ★ ⊢ ★}{M : Γ ⊢ ★}{σ : Subst Γ Δ }
